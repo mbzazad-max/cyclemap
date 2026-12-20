@@ -756,7 +756,7 @@ function renderWeekCheck(m){
   const ref = q.r.fp ? q.r : BEST;
   let trig;
   if(CUR_FP.gc==null){ const due=ref.fp.gc!=null? ref.fp.gc-WEEKS_SINCE : null;
-    trig=`20W/50W golden cross (gap ${pct(s20/s50-1)}); ${ref.short} crossed at week ${ref.fp.gc} after its low${due!=null? (due>0?`, about ${due} week${due===1?'':'s'} from now`:', so it is overdue') : ''}.`; }
+    trig=`20W/50W golden cross (gap ${pct(s20/s50-1)}); ${ref.short} crossed at week ${ref.fp.gc} after its low${due!=null? (due>0?`, about ${due} week${due===1?'':'s'} from now (tentative date: week closing <b>${new Date(wkEnd.getTime()+due*7*DAY).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'Australia/Sydney'})}</b>)`:', so it is overdue') : ''}.`; }
   else if(WALL[NOW_W]<s100) trig=`weekly close above the 100W SMA at <b>${fmt$(s100)}</b> (${pct(s100/WALL[NOW_W]-1)} away).`;
   else trig=`hold weekly closes above the 50W SMA at <b>${fmt$(s50)}</b>.`;
   document.getElementById('weekCheck').innerHTML=`

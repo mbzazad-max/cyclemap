@@ -14,6 +14,8 @@
      5. shrink rate between cycles: where it cannot be measured (fewer than two steps, as for SOL, or a step that did
         not shrink at all, as XRP's lower 2021 top), the last step is repeated unchanged. BTC and ETH always have
         measurable rates, so nothing changes for them.
+     6. "Next SMA trigger" line: next to "about N weeks from now" it shows a tentative date (the weekly close N weeks
+        on, Sydney time). Added 20 Dec 2026 at the owner's request.
    Every edit must match the original text exactly once, or the build stops.
    usage: require('./page.js').edit(originalText, builtin) -> served page body (builtin = reference/builtin_alts.json) */
 'use strict';
@@ -93,7 +95,9 @@ const EDITS = (builtin) => [
   ['const ratioAvg=a=>{ const r=[]; for(let i=1;i<a.length;i++) r.push(a[i]/a[i-1]); return r.reduce((s,v)=>s+v,0)/r.length; };',
    'const ratioAvg=a=>{ const r=[]; for(let i=1;i<a.length;i++) r.push(a[i]/a[i-1]); return (r.length && a.every(v=>v>0)) ? r.reduce((s,v)=>s+v,0)/r.length : 1; };'],
   ["const wStart=W.t.findIndex(t=>isoDay(t)>='2017-08-14'); if(wStart<0||isoDay(W.t[wStart])!=='2017-08-14') throw {code:'shape',message:'Weekly bars did not line up with the history (expected a week starting 14 Aug 2017).'};",
-   "const wk0=cfg.wk0||'2017-08-14', wStart=W.t.findIndex(t=>isoDay(t)>=wk0); if(wStart<0||isoDay(W.t[wStart])!==wk0) throw {code:'shape',message:'Weekly bars did not line up with the history (expected a week starting '+wk0+').'};"],
+   "const wk0=cfg.wk0||'2017-08-14', wStart=W.t.findIndex(t=>isoDay(t)>=wk0); if(wStart<0||isoDay(W.t[wStart])!==wk0) throw {code:'shape',message:'Weekly bars did not line up with the history (expected a week starting '+wk0+').'};"],  // 6. next SMA trigger: the "about N weeks from now" estimate also gives a tentative calendar date (the weekly close N weeks on, Sydney time), 20 Dec 2026 at the owner's request
+  ["(due>0?`, about ${due} week${due===1?'':'s'} from now`:', so it is overdue')",
+   "(due>0?`, about ${due} week${due===1?'':'s'} from now (tentative date: week closing <b>${new Date(wkEnd.getTime()+due*7*DAY).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'Australia/Sydney'})}</b>)`:', so it is overdue')"],
 ];
 function edit(src, builtin) {
   let out = src;
