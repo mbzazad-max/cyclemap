@@ -128,6 +128,7 @@ tr.proj td{background:var(--btc-soft)}
   <div class="panel" style="gap:10px">
     <div class="seg" id="segOutlook"><button type="button" data-k="q" aria-pressed="true">By quarter</button><button type="button" data-k="m" aria-pressed="false">By month</button></div>
     <div class="tablebox"><table id="outlook"></table></div>
+    <div id="outlookLog"></div>
   </div>
   <div class="notes"><p><b>Expected</b> is the price if it keeps following the selected cycle. <b>Low</b> and <b>High</b> are the lowest and highest of the past-cycle replays for that period. Everything below this table explains where these numbers come from; you only need it if you want to change the assumptions.</p></div>
 </section>
@@ -783,6 +784,16 @@ function renderWeekCheck(m){
   window.cxWeek={coin:A.key, week:wkStart.toISOString().slice(0,10), at:NOW.getTime(), price:PRICE, exp, lo, hi, path:q.r.short, closes:WALL.slice(-60)};
   window.cxCross=crossDates(m,pk); document.dispatchEvent(new Event('cx:week'));
 }
+// the same numbers as the two outlook tables: m = month ends, q = quarter ends (top = expected high in the quarter)
+function outlookCalls(m){
+  const q=m.R[primaryKey()], hist=REPLAYS.filter(r=>!r.inst).map(r=>r.k), out={coin:A.key, at:NOW.getTime(), price:PRICE, path:q.r.short, mode:state.outlook, m:[], q:[]};
+  const end=Math.min(q.end, yf(new Date(Date.UTC(2030,11,31))))+0.01, at=x=>{ const v=hist.map(k=>m.R[k].g(x)).concat(q.g(x)); return {exp:q.g(x), lo:Math.min(...v), hi:Math.max(...v)}; };
+  for(let y=2026;y<=2030;y++) for(let mo=1;mo<=12;mo++){ const dt=new Date(Date.UTC(y,mo,0)), x=yf(dt); if(dt>NOW && x<=end) out.m.push({p:y+'-'+String(mo).padStart(2,'0'), ...at(x)}); }
+  for(let y=2026;y<=2030;y++) for(let n=1;n<=4;n++){ const s=yf(new Date(Date.UTC(y,(n-1)*3,1))), e=new Date(Date.UTC(y,n*3,0)), xe=yf(e); if(e<=NOW || s>end) continue;
+    const c=at(xe); let top=q.px>=s && q.px<=xe ? Math.max(c.exp,q.P) : c.exp; for(let x=Math.max(s,m.nx);x<=xe;x+=1/104) top=Math.max(top,q.g(x));
+    out.q.push({p:y+'-Q'+n, ...c, top}); }
+  return out;
+}
 function renderOutlook(m){
   renderWeekCheck(m);
   const pk=primaryKey(), q=m.R[pk], hist=REPLAYS.filter(r=>!r.inst).map(r=>r.k);
@@ -804,6 +815,7 @@ function renderOutlook(m){
     document.getElementById('outlook').innerHTML=`<thead><tr><th>Quarter</th><th>Expected at quarter end</th><th>Expected high in quarter</th><th>Range at quarter end</th><th>vs today</th><th>Phase</th></tr></thead><tbody>${rows.join('')}</tbody>`;
   }
   document.getElementById('outlookNote').textContent=`If ${A.name} keeps following the ${q.r.name}${state.follow==='auto'?' (the closest match so far)':''}: expected top about ${fmtK(q.P)} around ${monthName(q.peakDt)}, then a bear market to about ${fmtK(q.low)} by ${monthName(q.lowDt)}. Today: ${fmt$(PRICE)}. Change the cycle with "Follow this cycle" further down.`;
+  window.cxOutlook=outlookCalls(m); document.dispatchEvent(new Event('cx:outlook'));
 }
 
 // ---------- render: replay targets ----------

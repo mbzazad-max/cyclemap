@@ -61,3 +61,9 @@ Three additions around the original page, in `public/extras.js` (a third script 
 - The box shows last week's call against the close, the record (closes in range, typical miss, and the miss from simply using the price at the time of the call), a line when 80%+ of closes fall on one side, and every week in a table.
 - Weeks from 16 Nov 2026 were rebuilt from the snapshots in git (`--backfill`), using the first one of each week.
 - On 22 Dec 2026, 5 weeks scored: 15 of 25 closes in range over the 5 coins, and 23 of 25 closes under the call.
+
+## Month and quarter call log under the outlook tables (22 Dec 2026, owner)
+- Same step and script as the weekly log (`build/week_log.js`), output `public/outlook_calls.json`. `outlookCalls` (edit 9 in `tools/page.js`) hands over the numbers of both tables; the render test checks they match the tables on screen.
+- Two calls are kept per period and never changed: `a`, the first ever made for it (if made before it began), and `s`, the first made inside it. `s` is scored, against the snapshot's own monthly candles, once the period is over (UTC).
+- History starts 16 Nov 2026, so the November and Q4 2026 calls were made part-way through. The expected high of a call made more than a week into its quarter is not shown, since the high may already have happened.
+- SOL has one past cycle, so its Low and High are the same number; it is scored by the miss only.

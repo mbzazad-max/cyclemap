@@ -44,8 +44,8 @@
     '.cx-tp table{border-collapse:collapse;font-size:13px;width:100%}.cx-tp th,.cx-tp td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--line)}.cx-tp td.n{font-family:var(--f-mono)}' +
     '.cx-go{font:600 13px var(--f-body);background:var(--btc);color:var(--panel);border-radius:8px;padding:8px 14px;text-decoration:none;display:inline-block}.cx-go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}' +
     '.cx-agree{font-size:13px;color:var(--muted)}' +
-    '#weekLog,#smaConf{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}#weekLog{gap:6px}#weekLog:empty,#smaConf:empty{display:none}#weekLog .hd,#smaConf .hd{font-weight:600}' +
-    '#smaConf .cf{display:flex;flex-direction:column;gap:3px}#smaConf .cf>div:first-child{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}#weekLog summary{cursor:pointer;color:var(--btc);font-size:13px}#weekLog table{border-collapse:collapse;font-size:12.5px;margin-top:8px;width:100%}#weekLog th,#weekLog td{padding:5px 8px 5px 0;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}#weekLog .sm,#smaConf .sm{font-size:13px;color:var(--muted)}#smaConf a{color:var(--btc)}';
+    '#weekLog,#smaConf{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}#weekLog{gap:6px}#outlookLog{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px;font-size:14px}#weekLog:empty,#smaConf:empty,#outlookLog:empty{display:none}#outlookLog .hd{font-weight:600}#weekLog .hd,#smaConf .hd{font-weight:600}' +
+    '#smaConf .cf{display:flex;flex-direction:column;gap:3px}#smaConf .cf>div:first-child{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}#weekLog summary,#outlookLog summary{cursor:pointer;color:var(--btc);font-size:13px}#weekLog table,#outlookLog table{border-collapse:collapse;font-size:12.5px;margin-top:8px;width:100%}#weekLog th,#weekLog td,#outlookLog details th,#outlookLog details td{padding:5px 8px 5px 0;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}#weekLog .sm,#outlookLog .sm,#smaConf .sm{font-size:13px;color:var(--muted)}#smaConf a{color:var(--btc)}';
   document.head.appendChild(st);
 
   // ---------- places in the page ----------
@@ -254,6 +254,40 @@
       '<details><summary>All weekly calls (' + L.length + ')</summary><div class="tablebox"><table><thead><tr><th>Week</th><th>Price then</th><th>Call</th><th>Likely range</th><th>Close</th><th>Miss</th><th>Low – high</th><th>Result</th></tr></thead><tbody>' + L.slice().reverse().map(row).join('') + '</tbody></table></div>' +
       '<span class="sm">Each week’s first call is saved and never changed. The line at the top of this box keeps moving with price. Calls up to 21 Dec 2026 were recovered from this page’s saved versions.</span></details>';
   }
+  // ---------- 6. how the past month and quarter calls went (under the outlook tables; follows the By quarter / By month switch) ----------
+  var OUTL = null;
+  var day = function (t) { return new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+  var pName = function (p) { return p.charAt(5) === 'Q' ? p.slice(5) + ' ' + p.slice(0, 4) : D(p + '-01').toLocaleDateString('en-AU', { month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+  var pStart = function (p) { return Date.UTC(+p.slice(0, 4), p.charAt(5) === 'Q' ? (+p.charAt(6) - 1) * 3 : +p.slice(5) - 1, 1); };
+  var pEnd = function (p) { var d = new Date(pStart(p)); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (p.charAt(5) === 'Q' ? 3 : 1), 0); };
+  function drawOutlookLog() {
+    var box = document.getElementById('outlookLog'), W = window.cxOutlook; if (!box || !W || !OUTL) return;
+    var kind = W.mode === 'm' ? 'm' : 'q', unit = kind === 'm' ? 'month' : 'quarter', L = (OUTL.coins[W.coin] || {})[kind] || []; if (!L.length) { box.innerHTML = ''; return; }
+    var started = L.filter(function (e) { return e.s; }), done = started.filter(function (e) { return e.close != null; }), next = L.filter(function (e) { return !e.s; })[0];
+    var live = started.filter(function (e) { return e.close == null; }).pop();
+    var miss = function (e, from) { return (e.close / from - 1) * 100; };
+    var band = function (c) { return c.hi / c.lo > 1.001; };   // one past cycle only (SOL) = one path, so there is no range to land in
+    var range = function (c) { return band(c) ? usd(c.lo) + ' – ' + usd(c.hi) : 'one path only'; };
+    var res = function (e) { return !band(e.s) ? ['', 'no range'] : e.close < e.s.lo ? ['bad', 'below range'] : e.close > e.s.hi ? ['warn', 'above range'] : ['good', 'in range']; };
+    var late = function (e) { return e.s.made - pStart(e.p) > 7 * DAY; };
+    var off = function (v) { return Math.abs(v) < 0.05 ? 'right on the call' : Math.abs(v).toFixed(1) + '% ' + (v < 0 ? 'under' : 'over') + ' the call'; };
+    var h = '<span class="hd">How the last ' + unit + ' call went</span>';
+    if (done.length) {
+      var e = done[done.length - 1], q = res(e), n = done.length, wide = done.filter(function (x) { return band(x.s); }), inn = wide.filter(function (x) { return res(x)[0] === 'good'; }).length;
+      var mCall = median(done.map(function (x) { return Math.abs(miss(x, x.s.exp)); })), mFlat = median(done.map(function (x) { return Math.abs(miss(x, x.s.price)); }));
+      h += '<span>' + pName(e.p) + ': called <b>' + usd(e.s.exp) + '</b> on ' + day(e.s.made) + (late(e) ? ' (part-way through the ' + unit + ')' : '') + (band(e.s) ? ', past cycles <b>' + range(e.s) + '</b>' : '') + '. Closed <b>' + usd(e.close) + '</b> <span class="pill ' + q[0] + '">' + q[1] + '</span> ' + off(miss(e, e.s.exp)) + '. <span class="muted">It traded between ' + usd(e.l) + ' and ' + usd(e.h) + '.</span></span>' +
+        '<span>Record: ' + (wide.length ? '<b>' + inn + ' of ' + wide.length + '</b> closes in the range, ' : '') + (n > 1 ? 'typical ' : '') + 'miss <b>' + mCall.toFixed(1) + '%</b>. Simply using the price at the time of the call: ' + mFlat.toFixed(1) + '%.' + (n < 4 ? ' <span class="muted">Only ' + n + ' ' + unit + (n > 1 ? 's' : '') + ' scored so far, too few to judge.</span>' : '') + '</span>';
+    } else h += '<span class="muted">No ' + unit + ' has finished since the calls were first saved (16 Nov 2026).' + (live ? '' : ' The first result shows here after one closes.') + '</span>';
+    if (live) h += '<span>' + pName(live.p) + ' is still open. Call saved ' + day(live.s.made) + (late(live) ? ' (part-way through the ' + unit + ')' : '') + ': <b>' + usd(live.s.exp) + '</b>' + (band(live.s) ? ', past cycles ' + range(live.s) : '') + '. Price now is <b>' + usd(W.price) + '</b>, ' + off((W.price / live.s.exp - 1) * 100) + '. <span class="muted">Scored after the ' + day(pEnd(live.p)) + ' close (UTC).</span></span>';
+    var row = function (x) { var c = x.s || x.a, r = x.close != null ? res(x) : ['', x.s ? 'open' : 'next'];
+      return '<tr><td>' + pName(x.p) + '</td><td>' + (x.a ? usd(x.a.exp) + ' <span class="muted">' + day(x.a.made) + '</span>' : '–') + '</td><td>' + (x.s ? usd(x.s.exp) + ' <span class="muted">' + day(x.s.made) + '</span>' : '–') + '</td><td>' + range(c) + '</td><td>' + (x.close == null ? '–' : usd(x.close)) + '</td><td>' + (x.close == null ? '–' : pct(miss(x, c.exp), 1)) + '</td>' +
+        (kind === 'q' ? '<td>' + (x.s && late(x) ? '–' : usd(c.top)) + '</td>' : '') + '<td>' + (x.h ? usd(x.l) + ' – ' + usd(x.h) : '–') + '</td><td><span class="pill ' + r[0] + '">' + r[1] + '</span></td></tr>'; };
+    var show = started.concat(next ? [next] : []).reverse();
+    box.innerHTML = h + '<details><summary>All ' + unit + ' calls so far</summary><div class="tablebox"><table><thead><tr><th>' + (kind === 'm' ? 'Month' : 'Quarter') + '</th><th>First call ahead</th><th>Call at start</th><th>Past-cycle range</th><th>Close</th><th>Miss</th>' + (kind === 'q' ? '<th>Expected high</th>' : '') + '<th>Low – high</th><th>Result</th></tr></thead><tbody>' + show.map(row).join('') + '</tbody></table></div>' +
+      '<span class="sm">Two calls are saved for each ' + unit + ' and never changed: the first one ever made for it, and the first one made after it begins, which is the one scored. The table above keeps moving with price. The first call for every ' + unit + ' through ' + pName(L[L.length - 1].p) + ' is already saved. Calls up to 22 Dec 2026 were recovered from this page’s saved versions, which start on 16 Nov 2026.</span></details>';
+  }
+  j('outlook_calls.json').then(function (d) { OUTL = d; drawOutlookLog(); }).catch(function () { /* no log yet: the table stands alone */ });
+  document.addEventListener('cx:outlook', function () { try { drawOutlookLog(); } catch (e) { /* layout only */ } });
   j('week_calls.json').then(function (d) { CALLS = d; drawCalls(); }).catch(function () { /* no log yet: the box keeps its other lines */ });
   document.addEventListener('cx:week', function () { try { drawCalls(); } catch (e) { /* layout only */ } try { drawCross(); } catch (e) { /* the box keeps its other lines */ } });
   fetch('/sma-status/data.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
