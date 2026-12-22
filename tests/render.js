@@ -7,7 +7,12 @@ const NM = path.resolve(process.argv[2]);
 const { JSDOM, VirtualConsole } = require(path.join(NM, 'jsdom'));
 const PUB = path.resolve(__dirname, '..', 'public');
 const SNAP = JSON.parse(fs.readFileSync(path.join(PUB, 'snapshot.json'), 'utf8')).docs;
-async function view(asset, doc, owner) {
+// SMA Status side of the weekly cross check (part 4 of extras.js): a stand-in for /sma-status/data.json, so this test needs only this repo.
+// It mirrors the page's own next cross and gives 80% within its 4-week view, 'smaDown' makes the file fail to load.
+const smaStub = (w) => { const sun = Math.floor(Date.UTC(2026, 11, 27) / 1000), by = [0, 1, 2, 3].map((i) => ({ k: i + 1, t: sun + i * 7 * 86400, p: 20 * (i + 1), trig: 100 + i }));
+  const pair = (next) => ({ next, by, p_cross: 80, likely_t: by[2].t, price: { p10: 90, p50: 100, p90: 110 } });
+  return { assets: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP'].map((id) => ({ id, gx: {}, get cw() { const P = w.cxCross.pairs; return { Wf: pair((P.Wf || {}).next), W: pair((P.W || {}).next) }; } })) }; };
+async function view(asset, doc, owner, smaDown) {
   const html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
     .replace('<script src="shim.js"></script>', () => '<script>' + fs.readFileSync(path.join(PUB, 'shim.js'), 'utf8') + '</script>')
     .replace('<script src="cloud.js"></script>', () => '<script>' + fs.readFileSync(path.join(PUB, 'cloud.js'), 'utf8') + '</script>')
@@ -17,6 +22,7 @@ async function view(asset, doc, owner) {
   const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, url: 'https://dashboards.example/cyclemap/#' + asset, beforeParse(w) {
     w.fetch = async (u) => { const f = String(u);
       if (f.includes('/api/')) return owner ? { ok: true, status: 200, json: async () => ({ status: 'completed', conclusion: 'success' }) } : { ok: false, status: 302, json: async () => ({}) };
+      if (f.includes('/sma-status/')) { if (smaDown) throw new Error('offline'); return { ok: true, status: 200, json: async () => smaStub(w) }; }
       const b = fs.readFileSync(path.join(PUB, f.replace(/^.*\//, '').split('?')[0]), 'utf8'), j = JSON.parse(b);
       // The page uses a saved snapshot only if it is newer than its built-in one. On the day a coin is added both come
       // from the same candle, so the snapshot is moved 4 hours later here to check the page really switches to it.
@@ -37,17 +43,19 @@ async function view(asset, doc, owner) {
     own_refresh_hidden: /#refreshBtn,#refreshStatus\{display:none!important\}/.test(d.head.innerHTML), cloud_refresh_hidden: d.getElementById('ghRefresh').hidden,
     fresh: t('#fresh summary'),
     x_phase: n('#cxPhase .stat'), x_bar: n('#cxPhase .cx-bar > div.on'), x_heat: n('#cxHeat tbody tr'), x_now: n('#cxHeat td.now'), x_tp: n('#cxTP tbody tr'), x_link: !!d.querySelector('#cxTP a.cx-go[href="/btc-eth/#plan"]'), x_read: t('#cxPhase .cx-read').slice(0, 120), x_agree: t('#cxTP .cx-agree').slice(0, 120),
+    x_cross: n('#smaConf .cf'), x_sma: (t('#smaConf').match(/SMA Status: 80% chance/g) || []).length, x_verdicts: [...d.querySelectorAll('#smaConf .cf')].map((e) => e.dataset.v).join(','), x_sma_down: /SMA Status could not load/.test(t('#smaConf')), sma_down: !!smaDown,
     x_order: !!(d.getElementById('cxPhase') && d.getElementById('cxPhase').previousElementSibling && d.getElementById('cxPhase').previousElementSibling.id === 'strip'), back: !!d.querySelector('a.dash-back[href="/"]'), nan: /NaN|undefined|Infinity/.test(d.querySelector('.wrap').textContent),
     hidden_css: /\[hidden\]:not\(\[hidden=until-found i\]\)\{display:none!important\}/.test(d.head.innerHTML), utf8: d.characterSet === 'UTF-8' && t('title').indexOf('–') > 0, errors };
   w.close(); return v;
 }
 (async () => {
-  const out = [await view('btc', 'cycle', false), await view('eth', 'cycle_eth', false), await view('sol', 'cycle_sol', false), await view('bnb', 'cycle_bnb', false), await view('xrp', 'cycle_xrp', false), await view('btc', 'cycle', true)];
+  const out = await Promise.all([view('btc', 'cycle', false), view('eth', 'cycle_eth', false), view('sol', 'cycle_sol', false), view('bnb', 'cycle_bnb', false), view('xrp', 'cycle_xrp', false), view('btc', 'cycle', true), view('btc', 'cycle', false, true)]);
   const bad = out.filter((v) => v.errors.length || v.nan || !/Binance closed candles/.test(v.asof) || v.strip_price !== v.want_price || !/Showing the last saved refresh/.test(v.status_line)
     || v.buttons !== 5 || v.pressed.toLowerCase() !== v.asset || v.bad_text
     || v.stats !== 6 || v.outlook < 8 || v.match !== v.replays + 1 || v.sma < 9 || v.scen !== v.replays + 1 || v.clocks !== 4 || v.roadmap < 8 || v.cycles < 3 || v.years !== 4 || v.quarters !== 4 || v.tf !== 3 || v.checks !== 6
     || v.chart_paths < v.replays + 2 || v.track_paths < 2 || v.sma_paths < 2 || !v.own_refresh_hidden || v.cloud_refresh_hidden !== !v.owner || !/all current|behind/.test(v.fresh) || !v.back || !v.hidden_css || !v.utf8
-    || v.x_phase !== 6 || v.x_bar !== 1 || v.x_heat < 10 || v.x_now !== 1 || v.x_tp !== 3 || v.x_link !== (v.asset !== 'xrp') || !v.x_order || !v.x_agree);
+    || v.x_phase !== 6 || v.x_bar !== 1 || v.x_heat < 10 || v.x_now !== 1 || v.x_tp !== 3 || v.x_link !== (v.asset !== 'xrp') || !v.x_order || !v.x_agree
+    || v.x_cross !== 2 || v.x_sma !== (v.sma_down ? 0 : 2) || v.x_sma_down !== v.sma_down || !/^(yes|building|notyet|edge|differ|cycle),(yes|building|notyet|edge|differ|cycle)$/.test(v.x_verdicts));
   console.log(JSON.stringify(out, null, 1));
   console.log(bad.length ? 'RENDER FAILED: ' + bad.map((v) => v.asset).join(', ') : 'RENDER OK');
   process.exit(bad.length ? 1 : 0);

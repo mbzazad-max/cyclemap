@@ -742,6 +742,20 @@ function renderSma(){
 }
 
 // ---------- render: simple price outlook ----------
+// closed weeks, then each replay's weekly closes from this week on: first weekly 20/50 and 50/200 SMA cross on that path (dates = the Monday the week closes)
+function crossDates(m,pk){
+  const T=78, wEnd=i=>toD(W0).getTime()+(i+1)*7*DAY, avg=(a,n)=>a.slice(-n).reduce((s,v)=>s+v,0)/Math.min(n,a.length), out={coin:A.key, now:WEEKS_SINCE, pk, pairs:{}};
+  for(const [key,f,s] of [['Wf',20,50],['W',50,200]]){
+    const closed=WALL.slice(0,NOW_W), side=avg(closed,f)>avg(closed,s)?1:-1, paths=[];
+    if(closed.length<s) continue;
+    REPLAYS.forEach(r=>{ const q=m.R[r.k], x=closed.slice(); let t=null, k=null;
+      for(let i=NOW_W;i<NOW_W+T && t==null;i++){ x.push(q.g(yf(new Date(wEnd(i))))); if((avg(x,f)>avg(x,s)?1:-1)!==side){ t=wEnd(i); k=i-LOW_W; } }
+      let past=null; if(r.fp) for(let i=Math.max(r.fp.bi+1,s);i<=r.fp.bi+T && i<NOW_W && past==null;i++) if((smaW(f,i)>smaW(s,i)?1:-1)===-side && (smaW(f,i-1)>smaW(s,i-1)?1:-1)===side) past=i-r.fp.bi;
+      paths.push({k:r.k, name:r.short, t, wk:k, past}); });
+    out.pairs[key]={next:-side, paths};
+  }
+  return out;
+}
 function renderWeekCheck(m){
   const pk=primaryKey(), q=m.R[pk];
   const wkStart=new Date(toD(W0).getTime()+NOW_W*7*DAY), wkEnd=new Date(wkStart.getTime()+7*DAY);
@@ -756,14 +770,16 @@ function renderWeekCheck(m){
   const ref = q.r.fp ? q.r : BEST;
   let trig;
   if(CUR_FP.gc==null){ const due=ref.fp.gc!=null? ref.fp.gc-WEEKS_SINCE : null;
-    trig=`20W/50W golden cross (gap ${pct(s20/s50-1)}); ${ref.short} crossed at week ${ref.fp.gc} after its low${due!=null? (due>0?`, about ${due} week${due===1?'':'s'} from now (tentative date: week closing <b>${new Date(wkEnd.getTime()+due*7*DAY).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'Australia/Sydney'})}</b>)`:', so it is overdue') : ''}.`; }
+    trig=`20W/50W golden cross (gap ${pct(s20/s50-1)}); ${ref.short} crossed at week ${ref.fp.gc} after its low${due!=null? (due>0?`, about ${due} week${due===1?'':'s'} from now (by the calendar alone: week closing <b>${new Date(wkEnd.getTime()+due*7*DAY).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'Australia/Sydney'})}</b>)`:', so it is overdue') : ''}.`; }
   else if(WALL[NOW_W]<s100) trig=`weekly close above the 100W SMA at <b>${fmt$(s100)}</b> (${pct(s100/WALL[NOW_W]-1)} away).`;
   else trig=`hold weekly closes above the 50W SMA at <b>${fmt$(s50)}</b>.`;
   document.getElementById('weekCheck').innerHTML=`
     <span class="h">This week</span>
     <span>Expected weekly close ~<b>${fmtK(exp)}</b>, likely <b>${fmtK(lo)} – ${fmtK(hi)}</b> <span class="muted">(week closes ${d(wkEnd)} 11am · band = one typical weekly move, ±${(sig*100).toFixed(1)}% over the last 26 weeks)</span></span>
     <span>Last week closed <b>${fmt$(lastC)}</b> <span class="${lastC>=prevC?'up':'dn'}">${pct(lastC/prevC-1)}</span>: <span class="pill ${cls}">${st}</span> <span class="muted">${pct(lastC/path-1)} vs the ${q.r.short} path (on track = within two typical weekly moves)</span></span>
-    <span>Next SMA trigger: ${trig}</span>`;
+    <span>Next bullish SMA trigger: ${trig}</span>
+    <div id="smaConf"></div>`;
+  window.cxCross=crossDates(m,pk); document.dispatchEvent(new Event('cx:week'));
 }
 function renderOutlook(m){
   renderWeekCheck(m);

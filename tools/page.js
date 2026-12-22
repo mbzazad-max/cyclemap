@@ -98,6 +98,27 @@ const EDITS = (builtin) => [
    "const wk0=cfg.wk0||'2017-08-14', wStart=W.t.findIndex(t=>isoDay(t)>=wk0); if(wStart<0||isoDay(W.t[wStart])!==wk0) throw {code:'shape',message:'Weekly bars did not line up with the history (expected a week starting '+wk0+').'};"],  // 6. next SMA trigger: the "about N weeks from now" estimate also gives a tentative calendar date (the weekly close N weeks on, Sydney time), 20 Dec 2026 at the owner's request
   ["(due>0?`, about ${due} week${due===1?'':'s'} from now`:', so it is overdue')",
    "(due>0?`, about ${due} week${due===1?'':'s'} from now (tentative date: week closing <b>${new Date(wkEnd.getTime()+due*7*DAY).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'Australia/Sydney'})}</b>)`:', so it is overdue')"],
+  // 7. SMA cross confluence (22 Dec 2026, owner): the trigger line is named for what it is (the next bullish one, dated by the calendar only), and the box
+  //    hands public/extras.js the date each replay's own price path puts the next weekly 20/50 and 50/200 cross, to set beside SMA Status.
+  ['(tentative date: week closing <b>', '(by the calendar alone: week closing <b>'],
+  ['    <span>Next SMA trigger: ${trig}</span>`;\n',
+   '    <span>Next bullish SMA trigger: ${trig}</span>\n    <div id="smaConf"></div>`;\n  window.cxCross=crossDates(m,pk); document.dispatchEvent(new Event(\'cx:week\'));\n'],
+  ['function renderWeekCheck(m){\n', String.raw`// closed weeks, then each replay's weekly closes from this week on: first weekly 20/50 and 50/200 SMA cross on that path (dates = the Monday the week closes)
+function crossDates(m,pk){
+  const T=78, wEnd=i=>toD(W0).getTime()+(i+1)*7*DAY, avg=(a,n)=>a.slice(-n).reduce((s,v)=>s+v,0)/Math.min(n,a.length), out={coin:A.key, now:WEEKS_SINCE, pk, pairs:{}};
+  for(const [key,f,s] of [['Wf',20,50],['W',50,200]]){
+    const closed=WALL.slice(0,NOW_W), side=avg(closed,f)>avg(closed,s)?1:-1, paths=[];
+    if(closed.length<s) continue;
+    REPLAYS.forEach(r=>{ const q=m.R[r.k], x=closed.slice(); let t=null, k=null;
+      for(let i=NOW_W;i<NOW_W+T && t==null;i++){ x.push(q.g(yf(new Date(wEnd(i))))); if((avg(x,f)>avg(x,s)?1:-1)!==side){ t=wEnd(i); k=i-LOW_W; } }
+      let past=null; if(r.fp) for(let i=Math.max(r.fp.bi+1,s);i<=r.fp.bi+T && i<NOW_W && past==null;i++) if((smaW(f,i)>smaW(s,i)?1:-1)===-side && (smaW(f,i-1)>smaW(s,i-1)?1:-1)===side) past=i-r.fp.bi;
+      paths.push({k:r.k, name:r.short, t, wk:k, past}); });
+    out.pairs[key]={next:-side, paths};
+  }
+  return out;
+}
+function renderWeekCheck(m){
+`],
 ];
 function edit(src, builtin) {
   let out = src;
