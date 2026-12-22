@@ -252,7 +252,7 @@
       '<span>Record: <b>' + inn + ' of ' + n + '</b> closes in the range, typical miss <b>' + mCall.toFixed(1) + '%</b>. ' + note + (lean ? ' ' + lean : '') + '</span>' +
       (live ? '<span class="muted">This week’s call, saved ' + new Date(live.made).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', timeZone: 'Australia/Sydney' }) + ' Sydney: ~' + usd(live.exp) + ', likely ' + usd(live.lo) + ' – ' + usd(live.hi) + '. It is scored after the week closes.</span>' : '') +
       '<details><summary>All weekly calls (' + L.length + ')</summary><div class="tablebox"><table><thead><tr><th>Week</th><th>Price then</th><th>Call</th><th>Likely range</th><th>Close</th><th>Miss</th><th>Low – high</th><th>Result</th></tr></thead><tbody>' + L.slice().reverse().map(row).join('') + '</tbody></table></div>' +
-      '<span class="sm">Each week’s first call is saved and never changed. The line at the top of this box keeps moving with price. Calls before 21 Dec 2026 were recovered from this page’s saved versions.</span></details>';
+      '<span class="sm">Each week’s first call is saved and never changed. The line at the top of this box keeps moving with price. Calls up to 21 Dec 2026 were recovered from this page’s saved versions.</span></details>';
   }
   j('week_calls.json').then(function (d) { CALLS = d; drawCalls(); }).catch(function () { /* no log yet: the box keeps its other lines */ });
   document.addEventListener('cx:week', function () { try { drawCalls(); } catch (e) { /* layout only */ } try { drawCross(); } catch (e) { /* the box keeps its other lines */ } });
