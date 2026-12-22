@@ -104,6 +104,22 @@ const EDITS = (builtin) => [
   ['(tentative date: week closing <b>', '(by the calendar alone: week closing <b>'],
   ['    <span>Next SMA trigger: ${trig}</span>`;\n',
    '    <span>Next bullish SMA trigger: ${trig}</span>\n    <div id="weekLog"></div>\n    <div id="smaConf"></div>`;\n  window.cxWeek={coin:A.key, week:wkStart.toISOString().slice(0,10), at:NOW.getTime(), price:PRICE, exp, lo, hi, path:q.r.short, closes:WALL.slice(-60)};\n  window.cxCross=crossDates(m,pk); document.dispatchEvent(new Event(\'cx:week\'));\n'],
+  // 9. month and quarter calls (22 Dec 2026, owner: "are we validating how the last prediction went when the period is over"): window.cxOutlook hands both
+  //    outlook tables, whichever is on screen, to build/week_log.js (saves and scores them) and public/extras.js (shows the result under the table)
+  ['    <div class="tablebox"><table id="outlook"></table></div>\n', '    <div class="tablebox"><table id="outlook"></table></div>\n    <div id="outlookLog"></div>\n'],
+  ['function renderOutlook(m){\n', String.raw`// the same numbers as the two outlook tables: m = month ends, q = quarter ends (top = expected high in the quarter)
+function outlookCalls(m){
+  const q=m.R[primaryKey()], hist=REPLAYS.filter(r=>!r.inst).map(r=>r.k), out={coin:A.key, at:NOW.getTime(), price:PRICE, path:q.r.short, mode:state.outlook, m:[], q:[]};
+  const end=Math.min(q.end, yf(new Date(Date.UTC(2030,11,31))))+0.01, at=x=>{ const v=hist.map(k=>m.R[k].g(x)).concat(q.g(x)); return {exp:q.g(x), lo:Math.min(...v), hi:Math.max(...v)}; };
+  for(let y=2026;y<=2030;y++) for(let mo=1;mo<=12;mo++){ const dt=new Date(Date.UTC(y,mo,0)), x=yf(dt); if(dt>NOW && x<=end) out.m.push({p:y+'-'+String(mo).padStart(2,'0'), ...at(x)}); }
+  for(let y=2026;y<=2030;y++) for(let n=1;n<=4;n++){ const s=yf(new Date(Date.UTC(y,(n-1)*3,1))), e=new Date(Date.UTC(y,n*3,0)), xe=yf(e); if(e<=NOW || s>end) continue;
+    const c=at(xe); let top=q.px>=s && q.px<=xe ? Math.max(c.exp,q.P) : c.exp; for(let x=Math.max(s,m.nx);x<=xe;x+=1/104) top=Math.max(top,q.g(x));
+    out.q.push({p:y+'-Q'+n, ...c, top}); }
+  return out;
+}
+function renderOutlook(m){
+`],
+  ["Change the cycle with \"Follow this cycle\" further down.`;\n", "Change the cycle with \"Follow this cycle\" further down.`;\n  window.cxOutlook=outlookCalls(m); document.dispatchEvent(new Event('cx:outlook'));\n"],
   ['function renderWeekCheck(m){\n', String.raw`// closed weeks, then each replay's weekly closes from this week on: first weekly 20/50 and 50/200 SMA cross on that path (dates = the Monday the week closes)
 function crossDates(m,pk){
   const T=78, wEnd=i=>toD(W0).getTime()+(i+1)*7*DAY, avg=(a,n)=>a.slice(-n).reduce((s,v)=>s+v,0)/Math.min(n,a.length), out={coin:A.key, now:WEEKS_SINCE, pk, pairs:{}};
