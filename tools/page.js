@@ -98,11 +98,12 @@ const EDITS = (builtin) => [
    "const wk0=cfg.wk0||'2017-08-14', wStart=W.t.findIndex(t=>isoDay(t)>=wk0); if(wStart<0||isoDay(W.t[wStart])!==wk0) throw {code:'shape',message:'Weekly bars did not line up with the history (expected a week starting '+wk0+').'};"],  // 6. next SMA trigger: the "about N weeks from now" estimate also gives a tentative calendar date (the weekly close N weeks on, Sydney time), 20 Dec 2026 at the owner's request
   ["(due>0?`, about ${due} week${due===1?'':'s'} from now`:', so it is overdue')",
    "(due>0?`, about ${due} week${due===1?'':'s'} from now (tentative date: week closing <b>${new Date(wkEnd.getTime()+due*7*DAY).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'Australia/Sydney'})}</b>)`:', so it is overdue')"],
+  // 8. (same edit) window.cxWeek hands this week's call to build/week_log.js, which saves it and scores it after the close (22 Dec 2026, owner)
   // 7. SMA cross confluence (22 Dec 2026, owner): the trigger line is named for what it is (the next bullish one, dated by the calendar only), and the box
   //    hands public/extras.js the date each replay's own price path puts the next weekly 20/50 and 50/200 cross, to set beside SMA Status.
   ['(tentative date: week closing <b>', '(by the calendar alone: week closing <b>'],
   ['    <span>Next SMA trigger: ${trig}</span>`;\n',
-   '    <span>Next bullish SMA trigger: ${trig}</span>\n    <div id="smaConf"></div>`;\n  window.cxCross=crossDates(m,pk); document.dispatchEvent(new Event(\'cx:week\'));\n'],
+   '    <span>Next bullish SMA trigger: ${trig}</span>\n    <div id="weekLog"></div>\n    <div id="smaConf"></div>`;\n  window.cxWeek={coin:A.key, week:wkStart.toISOString().slice(0,10), at:NOW.getTime(), price:PRICE, exp, lo, hi, path:q.r.short, closes:WALL.slice(-60)};\n  window.cxCross=crossDates(m,pk); document.dispatchEvent(new Event(\'cx:week\'));\n'],
   ['function renderWeekCheck(m){\n', String.raw`// closed weeks, then each replay's weekly closes from this week on: first weekly 20/50 and 50/200 SMA cross on that path (dates = the Monday the week closes)
 function crossDates(m,pk){
   const T=78, wEnd=i=>toD(W0).getTime()+(i+1)*7*DAY, avg=(a,n)=>a.slice(-n).reduce((s,v)=>s+v,0)/Math.min(n,a.length), out={coin:A.key, now:WEEKS_SINCE, pk, pairs:{}};

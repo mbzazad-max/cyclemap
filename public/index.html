@@ -778,7 +778,9 @@ function renderWeekCheck(m){
     <span>Expected weekly close ~<b>${fmtK(exp)}</b>, likely <b>${fmtK(lo)} – ${fmtK(hi)}</b> <span class="muted">(week closes ${d(wkEnd)} 11am · band = one typical weekly move, ±${(sig*100).toFixed(1)}% over the last 26 weeks)</span></span>
     <span>Last week closed <b>${fmt$(lastC)}</b> <span class="${lastC>=prevC?'up':'dn'}">${pct(lastC/prevC-1)}</span>: <span class="pill ${cls}">${st}</span> <span class="muted">${pct(lastC/path-1)} vs the ${q.r.short} path (on track = within two typical weekly moves)</span></span>
     <span>Next bullish SMA trigger: ${trig}</span>
+    <div id="weekLog"></div>
     <div id="smaConf"></div>`;
+  window.cxWeek={coin:A.key, week:wkStart.toISOString().slice(0,10), at:NOW.getTime(), price:PRICE, exp, lo, hi, path:q.r.short, closes:WALL.slice(-60)};
   window.cxCross=crossDates(m,pk); document.dispatchEvent(new Event('cx:week'));
 }
 function renderOutlook(m){

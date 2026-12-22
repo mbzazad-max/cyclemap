@@ -12,6 +12,8 @@ const SNAP = JSON.parse(fs.readFileSync(path.join(PUB, 'snapshot.json'), 'utf8')
 const smaStub = (w) => { const sun = Math.floor(Date.UTC(2026, 11, 27) / 1000), by = [0, 1, 2, 3].map((i) => ({ k: i + 1, t: sun + i * 7 * 86400, p: 20 * (i + 1), trig: 100 + i }));
   const pair = (next) => ({ next, by, p_cross: 80, likely_t: by[2].t, price: { p10: 90, p50: 100, p90: 110 } });
   return { assets: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP'].map((id) => ({ id, gx: {}, get cw() { const P = w.cxCross.pairs; return { Wf: pair((P.Wf || {}).next), W: pair((P.W || {}).next) }; } })) }; };
+const CALLS = JSON.parse(fs.readFileSync(path.join(PUB, 'week_calls.json'), 'utf8')).coins;
+const weekLogCall = require('../build/week_log.js').call;   // the build's stand-in browser must give the same call as the page
 async function view(asset, doc, owner, smaDown) {
   const html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
     .replace('<script src="shim.js"></script>', () => '<script>' + fs.readFileSync(path.join(PUB, 'shim.js'), 'utf8') + '</script>')
@@ -43,6 +45,7 @@ async function view(asset, doc, owner, smaDown) {
     own_refresh_hidden: /#refreshBtn,#refreshStatus\{display:none!important\}/.test(d.head.innerHTML), cloud_refresh_hidden: d.getElementById('ghRefresh').hidden,
     fresh: t('#fresh summary'),
     x_phase: n('#cxPhase .stat'), x_bar: n('#cxPhase .cx-bar > div.on'), x_heat: n('#cxHeat tbody tr'), x_now: n('#cxHeat td.now'), x_tp: n('#cxTP tbody tr'), x_link: !!d.querySelector('#cxTP a.cx-go[href="/btc-eth/#plan"]'), x_read: t('#cxPhase .cx-read').slice(0, 120), x_agree: t('#cxTP .cx-agree').slice(0, 120),
+    x_calls: n('#weekLog tbody tr'), x_calls_want: ((CALLS[asset] || []).length), x_calls_text: t('#weekLog').slice(0, 160), x_same: (() => { const L = CALLS[asset] || [], g = w.cxWeek; const c = weekLogCall(asset, SNAP['snap/' + doc]); return ['exp', 'lo', 'hi'].every((k) => Math.abs(c[k] / g[k] - 1) < 0.02); })(),
     x_cross: n('#smaConf .cf'), x_sma: (t('#smaConf').match(/SMA Status: 80% chance/g) || []).length, x_verdicts: [...d.querySelectorAll('#smaConf .cf')].map((e) => e.dataset.v).join(','), x_sma_down: /SMA Status could not load/.test(t('#smaConf')), sma_down: !!smaDown,
     x_order: !!(d.getElementById('cxPhase') && d.getElementById('cxPhase').previousElementSibling && d.getElementById('cxPhase').previousElementSibling.id === 'strip'), back: !!d.querySelector('a.dash-back[href="/"]'), nan: /NaN|undefined|Infinity/.test(d.querySelector('.wrap').textContent),
     hidden_css: /\[hidden\]:not\(\[hidden=until-found i\]\)\{display:none!important\}/.test(d.head.innerHTML), utf8: d.characterSet === 'UTF-8' && t('title').indexOf('–') > 0, errors };
@@ -55,7 +58,7 @@ async function view(asset, doc, owner, smaDown) {
     || v.stats !== 6 || v.outlook < 8 || v.match !== v.replays + 1 || v.sma < 9 || v.scen !== v.replays + 1 || v.clocks !== 4 || v.roadmap < 8 || v.cycles < 3 || v.years !== 4 || v.quarters !== 4 || v.tf !== 3 || v.checks !== 6
     || v.chart_paths < v.replays + 2 || v.track_paths < 2 || v.sma_paths < 2 || !v.own_refresh_hidden || v.cloud_refresh_hidden !== !v.owner || !/all current|behind/.test(v.fresh) || !v.back || !v.hidden_css || !v.utf8
     || v.x_phase !== 6 || v.x_bar !== 1 || v.x_heat < 10 || v.x_now !== 1 || v.x_tp !== 3 || v.x_link !== (v.asset !== 'xrp') || !v.x_order || !v.x_agree
-    || v.x_cross !== 2 || v.x_sma !== (v.sma_down ? 0 : 2) || v.x_sma_down !== v.sma_down || !/^(yes|building|notyet|edge|differ|cycle),(yes|building|notyet|edge|differ|cycle)$/.test(v.x_verdicts));
+    || v.x_calls !== v.x_calls_want || !v.x_calls || !v.x_same || v.x_cross !== 2 || v.x_sma !== (v.sma_down ? 0 : 2) || v.x_sma_down !== v.sma_down || !/^(yes|building|notyet|edge|differ|cycle),(yes|building|notyet|edge|differ|cycle)$/.test(v.x_verdicts));
   console.log(JSON.stringify(out, null, 1));
   console.log(bad.length ? 'RENDER FAILED: ' + bad.map((v) => v.asset).join(', ') : 'RENDER OK');
   process.exit(bad.length ? 1 : 0);
