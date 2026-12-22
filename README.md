@@ -46,3 +46,11 @@ Three additions around the original page, in `public/extras.js` (a third script 
 
 ## Next SMA trigger date (added 20 Dec 2026)
 - "This week" box, "Next SMA trigger" line: when the 20W/50W golden cross is still ahead, the "about N weeks from now" estimate also shows a tentative date, the weekly close N weeks on (Monday 11am Sydney), e.g. "week closing 26 Apr 2027". It is edit 6 in `tools/page.js`; the original page is unchanged.
+
+## Weekly SMA cross check in "This week" (22 Dec 2026, owner)
+- For the weekly 20/50 and 50/200 SMA crosses, the box sets this page's date beside SMA Status's odds, likely week and trigger price, with a verdict per cross. The one due first is on top.
+- **Cycle side**: `crossDates` (edit 7 in `tools/page.js`) runs each replay's own weekly closes through the real SMAs and takes the first cross within 78 weeks. It starts from closed weeks. It follows the page's controls (retest, timing, sizing).
+- **SMA Status side**: `public/extras.js` reads `/sma-status/data.json` on the same site when the page opens (`cw.Wf`, `cw.W`), so the numbers are the same as on that board. If it cannot load, the cycle side still shows and the box says so. SMA Status dates a week by its Sunday, this page by the Monday it closes; the box uses the Monday.
+- **Verdict** (majority of paths, SMA Status 4-week view plus one week of grace): Confluence = 60%+ and the paths cross by then; Building = 30-59% and the paths cross by then; Both say not yet = under 30% and the paths cross later; Watch = under 30% and the paths cross in the grace week; They differ = anything else.
+- The older trigger line is now "Next bullish SMA trigger", and its date is marked "by the calendar alone". That date copies the week count of the last cycle and ignores where the SMAs are. On 22 Dec 2026 it said 26 Apr 2027 for BTC while the page's own 2022–25 path crossed at the week closing 23 Aug 2027.
+- **Dating test** (`node tests/cross_dating.js`): standing 3 weeks after 6 past lows (BTC 3, ETH, BNB, XRP), replaying an earlier cycle at the same %. Median miss of the 20W/50W golden cross: calendar 15 weeks, path 10.5 weeks; the path was closer in 5 of 6. At 8 weeks after the low it was 3 of 6, at 13 weeks 6 of 6. Few cases, and the lows are only known in hindsight.

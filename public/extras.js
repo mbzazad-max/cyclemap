@@ -7,7 +7,10 @@
         with averages per slot, what this month did in past bear years, and the next three months after past bear years.
      3. Under "Right now: 1W · 1D · 4H": the BTC & ETH dashboard's Trade plan read (4H, 1D, 1W trend vs EMA 20/50/200,
         RSI 14, MACD, bias score; same formulas, same candles) next to this page's own read, with a link that opens
-        that dashboard's Trade plan on the same coin. */
+        that dashboard's Trade plan on the same coin.
+     4. In "This week" (22 Dec 2026): weekly SMA cross check. For the 20/50 and 50/200 week crosses, the date this page's
+        price paths give (window.cxCross, tools/page.js edit 7) next to the odds, week and price SMA Status gives (its live
+        data.json, same site), with a plain verdict: confluence, building, not yet, or they differ. */
 (function () {
   'use strict';
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -38,7 +41,9 @@
     '.cx-tp{display:flex;flex-direction:column;gap:10px}.cx-tp .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}' +
     '.cx-tp table{border-collapse:collapse;font-size:13px;width:100%}.cx-tp th,.cx-tp td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--line)}.cx-tp td.n{font-family:var(--f-mono)}' +
     '.cx-go{font:600 13px var(--f-body);background:var(--btc);color:var(--panel);border-radius:8px;padding:8px 14px;text-decoration:none;display:inline-block}.cx-go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}' +
-    '.cx-agree{font-size:13px;color:var(--muted)}';
+    '.cx-agree{font-size:13px;color:var(--muted)}' +
+    '#smaConf{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}#smaConf:empty{display:none}#smaConf .hd{font-weight:600}' +
+    '#smaConf .cf{display:flex;flex-direction:column;gap:3px}#smaConf .cf>div:first-child{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}#smaConf .sm{font-size:13px;color:var(--muted)}#smaConf a{color:var(--btc)}';
   document.head.appendChild(st);
 
   // ---------- places in the page ----------
@@ -169,6 +174,63 @@
     var a = tpBox.querySelector('a.cx-go');
     if (a) a.addEventListener('click', function () { try { localStorage.setItem('bd_asset', a.dataset.asset); } catch (e) { /* storage unavailable */ } });
   }
+
+  // ---------- 4. weekly SMA cross check: this page's paths vs SMA Status ----------
+  var SMA = null, SMA_ERR = false;
+  var wkDay = function (ms) { return new Date(ms).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };   // a week closes Monday 00:00 UTC (11am Sydney in summer)
+  var usd = function (v) { return v >= 10000 ? '$' + (v / 1000).toFixed(1) + 'k' : v >= 1000 ? '$' + Math.round(v).toLocaleString('en-US') : '$' + v.toFixed(v >= 10 ? 0 : 2); };
+  function crossVerdict(paths, w) {
+    var end = (w.by[w.by.length - 1].t * 1000) + DAY, p = w.p_cross, most = paths.length / 2;     // SMA Status dates a week by its Sunday
+    var by = function (lim) { return paths.filter(function (x) { return x.t != null && x.t <= lim; }).length > most; };
+    var inView = by(end), near = by(end + 7 * DAY);
+    if (p >= 60 && near) return 'yes';
+    if (p >= 30 && near) return 'building';
+    if (p < 30 && !near) return 'notyet';
+    if (p < 30 && !inView) return 'edge';                                                          // the paths cross one week past SMA Status's 4-week view
+    return 'differ';
+  }
+  function crossRow(key, P, a) {
+    var w = a && a.cw && a.cw[key], g = a && a.gx && a.gx[key], bull = P.next > 0, kind = bull ? 'golden cross' : 'death cross';
+    if (w && w.next !== P.next) w = null;                                                          // built from different weeks: the pair has just crossed on one side
+    var hit = P.paths.filter(function (x) { return x.t != null; }).sort(function (x, y) { return x.t - y.t; });
+    var main = P.paths.filter(function (x) { return x.k === window.cxCross.pk; })[0] || P.paths[0];
+    var v = w ? crossVerdict(P.paths, w) : null, dirCls = bull ? 'good' : 'bad';
+    var pill = v === 'yes' ? [dirCls, 'Confluence'] : v === 'building' ? ['warn', 'Building'] : v === 'differ' ? ['warn', 'They differ'] : v === 'edge' ? ['warn', 'Watch'] : v === 'notyet' ? ['', 'Both say not yet'] : ['', 'Cycle paths only'];
+    var cyc = main.t != null ? 'on the ' + esc(main.name) + ' path, week closing <b>' + wkDay(main.t) + '</b>' : 'no cross on the ' + esc(main.name) + ' path in the next 18 months';
+    if (hit.length && P.paths.length > 1) {
+      var same = hit[0].t === hit[hit.length - 1].t;
+      cyc += hit.length === P.paths.length && same ? ' (' + (hit.length === 2 ? 'both' : 'all ' + hit.length) + ' paths agree)' : ' (' + (hit.length === P.paths.length ? (hit.length === 2 ? 'both' : 'all ' + hit.length) : hit.length + ' of ' + P.paths.length) + ' paths cross, ' + (same ? wkDay(hit[0].t) : wkDay(hit[0].t) + ' to ' + wkDay(hit[hit.length - 1].t)) + ')';
+    }
+    var sm = '';
+    if (w) {
+      var last = w.by[w.by.length - 1], e = w.p_cross >= 30 && w.likely_t ? w.by.filter(function (b) { return b.t === w.likely_t; })[0] : null;
+      if (!e) e = w.by.slice().sort(function (x, y) { return bull ? x.trig - y.trig : y.trig - x.trig; })[0];   // the easiest week
+      sm = '<b>' + (w.p_cross < 1 ? 'under 1%' : w.p_cross > 99 ? 'over 99%' : w.p_cross + '%') + '</b> chance by the week closing ' + wkDay(last.t * 1000 + DAY) +
+        (w.p_cross >= 30 && w.likely_t ? ', most likely the week closing <b>' + wkDay(w.likely_t * 1000 + DAY) + '</b>' + (w.price ? ' at about <b>' + usd(w.price.p50) + '</b>' : '') : '') +
+        (e && e.trig > 0 && w.p_cross >= 1 ? '. It needs weekly closes held ' + (bull ? 'above' : 'below') + ' <b>' + usd(e.trig) + '</b> through ' + wkDay(e.t * 1000 + DAY) : '') + '.';
+    }
+    var ex = [];
+    if (main.past != null && main.past <= 45 && main.wk != null)   // later than that is the next bear's cross, not the recovery's
+       ex.push(esc(main.name) + ' made this cross ' + main.past + ' weeks after its low; this path makes it at week ' + main.wk);
+    if (g && g.cross && Date.now() / 1000 - g.cross.t < 84 * 86400 && g.cross.dir === -P.next) ex.push('the last ' + (g.cross.dir > 0 ? 'golden' : 'death') + ' cross printed only at the week closing ' + wkDay(g.cross.t * 1000 + DAY) + (v === 'yes' || v === 'building' ? ', so this would undo it' : ''));
+    return '<div class="cf" data-v="' + (v || 'cycle') + '"><div><b>' + (key === 'Wf' ? '20W/50W ' : '50W/200W ') + kind + '</b><span class="pill ' + pill[0] + '">' + pill[1] + '</span></div>' +
+      '<span>Cycle: ' + cyc + '.</span>' + (sm ? '<span>SMA Status: ' + sm + '</span>' : '') +
+      (ex.length ? '<span class="sm">' + ex.join('; ').replace(/^t/, 'T') + '.</span>' : '') + '</div>';
+  }
+  function drawCross() {
+    var box = document.getElementById('smaConf'), C = window.cxCross; if (!box || !C) return;
+    var a = SMA && SMA.assets.filter(function (x) { return x.id.toLowerCase() === C.coin; })[0];
+    var first = function (P) { var t = P.paths.map(function (x) { return x.t || Infinity; }); return Math.min.apply(null, t); };
+    var keys = Object.keys(C.pairs).sort(function (x, y) { return first(C.pairs[x]) - first(C.pairs[y]); });   // the cross due first on top
+    box.innerHTML = '<span class="hd">Weekly SMA crosses: this cycle page vs SMA Status</span>' +
+      keys.map(function (k) { return crossRow(k, C.pairs[k], a); }).join('') +
+      '<span class="sm">' + (SMA_ERR ? 'SMA Status could not load, so only the cycle side is shown. ' : '') +
+      'Cycle dates run each path’s weekly closes through the real SMAs, so they can differ from a calendar count. Tested 3 weeks after 6 past lows (BTC, ETH, BNB, XRP): the path date was closer than the calendar in 5 of 6, but still about 10 weeks out. SMA Status looks 4 weeks ahead. Both use the same candles, so agreement firms up the date of a cross, not where price goes after it. <a href="/sma-status/#crosses">Open golden / death crosses →</a></span>';
+  }
+  document.addEventListener('cx:week', function () { try { drawCross(); } catch (e) { /* the box keeps its other lines */ } });
+  fetch('/sma-status/data.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) { SMA = d; }).catch(function () { SMA_ERR = true; }).then(function () { try { drawCross(); } catch (e) { /* layout only */ } });
+  try { drawCross(); } catch (e) { /* layout only */ }
 
   // ---------- draw for the coin on screen; again when the coin changes ----------
   var drawn = null;
