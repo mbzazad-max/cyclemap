@@ -10,7 +10,9 @@
         that dashboard's Trade plan on the same coin.
      4. In "This week" (22 Dec 2026): weekly SMA cross check. For the 20/50 and 50/200 week crosses, the date this page's
         price paths give (window.cxCross, tools/page.js edit 7) next to the odds, week and price SMA Status gives (its live
-        data.json, same site), with a plain verdict: confluence, building, not yet, or they differ. */
+        data.json, same site), with a plain verdict: confluence, building, not yet, or they differ.
+     5. In "This week" (22 Dec 2026): how the past weekly calls went (week_calls.json, build/week_log.js): last week's call
+        against the close, the running record, and every week in a table. */
 (function () {
   'use strict';
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -42,8 +44,8 @@
     '.cx-tp table{border-collapse:collapse;font-size:13px;width:100%}.cx-tp th,.cx-tp td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--line)}.cx-tp td.n{font-family:var(--f-mono)}' +
     '.cx-go{font:600 13px var(--f-body);background:var(--btc);color:var(--panel);border-radius:8px;padding:8px 14px;text-decoration:none;display:inline-block}.cx-go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}' +
     '.cx-agree{font-size:13px;color:var(--muted)}' +
-    '#smaConf{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}#smaConf:empty{display:none}#smaConf .hd{font-weight:600}' +
-    '#smaConf .cf{display:flex;flex-direction:column;gap:3px}#smaConf .cf>div:first-child{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}#smaConf .sm{font-size:13px;color:var(--muted)}#smaConf a{color:var(--btc)}';
+    '#weekLog,#smaConf{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}#weekLog{gap:6px}#weekLog:empty,#smaConf:empty{display:none}#weekLog .hd,#smaConf .hd{font-weight:600}' +
+    '#smaConf .cf{display:flex;flex-direction:column;gap:3px}#smaConf .cf>div:first-child{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}#weekLog summary{cursor:pointer;color:var(--btc);font-size:13px}#weekLog table{border-collapse:collapse;font-size:12.5px;margin-top:8px;width:100%}#weekLog th,#weekLog td{padding:5px 8px 5px 0;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}#weekLog .sm,#smaConf .sm{font-size:13px;color:var(--muted)}#smaConf a{color:var(--btc)}';
   document.head.appendChild(st);
 
   // ---------- places in the page ----------
@@ -227,7 +229,33 @@
       '<span class="sm">' + (SMA_ERR ? 'SMA Status could not load, so only the cycle side is shown. ' : '') +
       'Cycle dates run each path’s weekly closes through the real SMAs, so they can differ from a calendar count. Tested 3 weeks after 6 past lows (BTC, ETH, BNB, XRP): the path date was closer than the calendar in 5 of 6, but still about 10 weeks out. SMA Status looks 4 weeks ahead. Both use the same candles, so agreement firms up the date of a cross, not where price goes after it. <a href="/sma-status/#crosses">Open golden / death crosses →</a></span>';
   }
-  document.addEventListener('cx:week', function () { try { drawCross(); } catch (e) { /* the box keeps its other lines */ } });
+  // ---------- 5. how the past weekly calls went ----------
+  var CALLS = null;
+  var span = function (w) { var a = D(w), b = new Date(a.getTime() + 6 * DAY), o = { day: 'numeric', month: 'short', timeZone: 'UTC' }; return a.toLocaleDateString('en-AU', o) + ' – ' + b.toLocaleDateString('en-AU', o); };
+  var median = function (v) { v = v.slice().sort(function (a, b) { return a - b; }); var h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
+  function drawCalls() {
+    var box = document.getElementById('weekLog'), W = window.cxWeek; if (!box || !W || !CALLS) return;
+    var L = CALLS.coins[W.coin] || [], done = L.filter(function (e) { return e.close != null; }); if (!done.length) { box.innerHTML = ''; return; }
+    var miss = function (e, from) { return (e.close / from - 1) * 100; };
+    var res = function (e) { return e.close < e.lo ? ['bad', 'below range'] : e.close > e.hi ? ['warn', 'above range'] : ['good', 'in range']; };
+    var off = function (v) { return Math.abs(v) < 0.05 ? 'right on the call' : Math.abs(v).toFixed(1) + '% ' + (v < 0 ? 'under' : 'over') + ' the call'; };
+    var e = done[done.length - 1], r = res(e), n = done.length, inn = done.filter(function (x) { return res(x)[0] === 'good'; }).length;
+    var mCall = median(done.map(function (x) { return Math.abs(miss(x, x.exp)); })), mFlat = median(done.map(function (x) { return Math.abs(miss(x, x.price)); }));
+    var under = done.filter(function (x) { return x.close < x.exp; }).length, over = done.filter(function (x) { return x.close > x.exp; }).length;
+    var lean = n >= 4 && under >= 0.8 * n ? 'The close came in under the call in ' + under + ' of ' + n + ' weeks, so the call has been leaning too high.' : n >= 4 && over >= 0.8 * n ? 'The close came in over the call in ' + over + ' of ' + n + ' weeks, so the call has been leaning too low.' : '';
+    var note = mFlat < mCall ? 'Simply using the price at the time of the call would have been closer (typical miss ' + mFlat.toFixed(1) + '%).' : 'That beats simply using the price at the time of the call (typical miss ' + mFlat.toFixed(1) + '%).';
+    var live = L[L.length - 1].close == null ? L[L.length - 1] : null;
+    var row = function (x) { var q = x.close == null ? ['', 'open'] : res(x);
+      return '<tr><td>' + span(x.w) + '</td><td>' + usd(x.price) + '</td><td>' + usd(x.exp) + '</td><td>' + usd(x.lo) + ' – ' + usd(x.hi) + '</td><td>' + (x.close == null ? '–' : usd(x.close)) + '</td><td>' + (x.close == null ? '–' : pct(miss(x, x.exp), 1)) + '</td><td>' + (x.h ? usd(x.l) + ' – ' + usd(x.h) : '–') + '</td><td><span class="pill ' + q[0] + '">' + q[1] + '</span></td></tr>'; };
+    box.innerHTML = '<span class="hd">How the last call went</span>' +
+      '<span>' + span(e.w) + ': called ~<b>' + usd(e.exp) + '</b>, likely <b>' + usd(e.lo) + ' – ' + usd(e.hi) + '</b>. Closed <b>' + usd(e.close) + '</b> <span class="pill ' + r[0] + '">' + r[1] + '</span> ' + off(miss(e, e.exp)) + '.' + (e.h ? ' <span class="muted">It traded between ' + usd(e.l) + ' and ' + usd(e.h) + '.</span>' : '') + '</span>' +
+      '<span>Record: <b>' + inn + ' of ' + n + '</b> closes in the range, typical miss <b>' + mCall.toFixed(1) + '%</b>. ' + note + (lean ? ' ' + lean : '') + '</span>' +
+      (live ? '<span class="muted">This week’s call, saved ' + new Date(live.made).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', timeZone: 'Australia/Sydney' }) + ' Sydney: ~' + usd(live.exp) + ', likely ' + usd(live.lo) + ' – ' + usd(live.hi) + '. It is scored after the week closes.</span>' : '') +
+      '<details><summary>All weekly calls (' + L.length + ')</summary><div class="tablebox"><table><thead><tr><th>Week</th><th>Price then</th><th>Call</th><th>Likely range</th><th>Close</th><th>Miss</th><th>Low – high</th><th>Result</th></tr></thead><tbody>' + L.slice().reverse().map(row).join('') + '</tbody></table></div>' +
+      '<span class="sm">Each week’s first call is saved and never changed. The line at the top of this box keeps moving with price. Calls up to 21 Dec 2026 were recovered from this page’s saved versions.</span></details>';
+  }
+  j('week_calls.json').then(function (d) { CALLS = d; drawCalls(); }).catch(function () { /* no log yet: the box keeps its other lines */ });
+  document.addEventListener('cx:week', function () { try { drawCalls(); } catch (e) { /* layout only */ } try { drawCross(); } catch (e) { /* the box keeps its other lines */ } });
   fetch('/sma-status/data.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function (d) { SMA = d; }).catch(function () { SMA_ERR = true; }).then(function () { try { drawCross(); } catch (e) { /* layout only */ } });
   try { drawCross(); } catch (e) { /* layout only */ }

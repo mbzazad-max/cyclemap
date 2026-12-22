@@ -54,3 +54,10 @@ Three additions around the original page, in `public/extras.js` (a third script 
 - **Verdict** (majority of paths, SMA Status 4-week view plus one week of grace): Confluence = 60%+ and the paths cross by then; Building = 30-59% and the paths cross by then; Both say not yet = under 30% and the paths cross later; Watch = under 30% and the paths cross in the grace week; They differ = anything else.
 - The older trigger line is now "Next bullish SMA trigger", and its date is marked "by the calendar alone". That date copies the week count of the last cycle and ignores where the SMAs are. On 22 Dec 2026 it said 26 Apr 2027 for BTC while the page's own 2022–25 path crossed at the week closing 23 Aug 2027.
 - **Dating test** (`node tests/cross_dating.js`): standing 3 weeks after 6 past lows (BTC 3, ETH, BNB, XRP), replaying an earlier cycle at the same %. Median miss of the 20W/50W golden cross: calendar 15 weeks, path 10.5 weeks; the path was closer in 5 of 6. At 8 weeks after the low it was 3 of 6, at 13 weeks 6 of 6. Few cases, and the lows are only known in hindsight.
+
+## Weekly call log in "This week" (22 Dec 2026, owner)
+- `build/week_log.js` (a workflow step after the extras) saves the first call of each week per coin and never changes it. After the close it adds the close, high and low. File: `public/week_calls.json`.
+- The call is the page's own: the script of `public/index.html` runs in Node on `snapshot.json` with default settings and a stand-in for the browser, and hands over `window.cxWeek`. The render test checks the two give the same numbers.
+- The box shows last week's call against the close, the record (closes in range, typical miss, and the miss from simply using the price at the time of the call), a line when 80%+ of closes fall on one side, and every week in a table.
+- Weeks from 16 Nov 2026 were rebuilt from the snapshots in git (`--backfill`), using the first one of each week.
+- On 22 Dec 2026, 5 weeks scored: 15 of 25 closes in range over the 5 coins, and 23 of 25 closes under the call.
